@@ -29,6 +29,7 @@ import {
   type TeamSizeOption,
   type VampireAbsorbEvent,
   type VampireAbsorbRequest,
+  type ChatMessageEvent,
 } from './multiplayerTypes';
 
 export async function fetchActiveServers(): Promise<ServerSummary[]> {
@@ -76,6 +77,7 @@ export interface MultiplayerListeners {
   onDisconnected?: (reason: string) => void;
   onToast?: (toast: MultiplayerToastEvent) => void;
   onLobbyServers?: (servers: ServerSummary[]) => void;
+  onChatMessage?: (event: ChatMessageEvent) => void;
 }
 
 function resolveSocketUrl(): string {
@@ -111,6 +113,11 @@ export class MultiplayerClient {
 
   public getSelfPlayerId(): string | null {
     return this.selfPlayerId;
+  }
+
+  public sendChatMessage(text: string): void {
+    if (!this.socket || !this.socket.connected) return;
+    this.socket.emit('chat:message', { text });
   }
 
   public isOwner(): boolean {
@@ -365,6 +372,11 @@ export class MultiplayerClient {
       socket.on('match:ended', (event: MatchEndedEvent) => {
         if (!event) return;
         this.listeners.onMatchEnded?.(event);
+      });
+
+      socket.on('chat:message', (evt: ChatMessageEvent) => {
+        if (!evt) return;
+        this.listeners.onChatMessage?.(evt);
       });
 
       this.socket = socket;

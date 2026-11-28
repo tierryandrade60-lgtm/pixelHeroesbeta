@@ -1359,6 +1359,29 @@ function attachMultiplayerSocketServer(httpServer: http.Server): SocketIOServer 
   });
 
   io.on('connection', (socket: Socket) => {
+    socket.on('chat:message', (payload: { text?: string }) => {
+      const roomCode = socket.data.roomCode as string | undefined;
+      const playerId = socket.data.playerId as string | undefined;
+      if (!roomCode || !playerId) return;
+      const room = rooms.get(roomCode);
+      if (!room) return;
+      const player = room.players.get(playerId);
+      if (!player) return;
+
+      if (!checkSocketActionRate(`chat:${socket.id}`, 20, 10_000)) return;
+      const rawText = typeof payload?.text === 'string' ? payload.text.trim() : '';
+      if (rawText.length === 0 || rawText.length > 160) return;
+      const text = rawText.replace(/[\u0000-\u001F\u007F<>]/g, '');
+      if (text.length === 0) return;
+
+      io.to(room.code).emit('chat:message', {
+        playerId,
+        playerName: player.name,
+        text,
+        serverTimeMs: Date.now(),
+      });
+    });
+
     socket.on('lobby:subscribe', () => {
       void socket.join(LOBBY_SERVERS_ROOM);
       socket.emit('lobby:servers', buildServerList());

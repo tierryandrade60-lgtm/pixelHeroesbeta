@@ -19156,7 +19156,29 @@ export class GameEngine {
       for (let i = 0; i < aiSnapshots.length; i++) {
         mergedHud.push(aiSnapshots[i]);
       }
+      if (!this.dead) {
+        this._projVec.copy(this.physics.position).setY(this.physics.position.y + 2.35).project(this.camera);
+        const visible = this._projVec.z >= -1 && this._projVec.z <= 1 && Math.abs(this._projVec.x) <= 1.2 && Math.abs(this._projVec.y) <= 1.2;
+        const sx = (this._projVec.x * 0.5 + 0.5) * vw;
+        const sy = (-this._projVec.y * 0.5 + 0.5) * vh;
+        mergedHud.push({
+          id: this.selfPlayerId ?? 'local-player',
+          name: 'Você',
+          category: 'ai-hero',
+          hp: this.playerHp,
+          maxHp: this.playerMaxHp,
+          trailHp: this.playerHp,
+          visible,
+          screenX: sx,
+          screenY: sy,
+          scale: 1,
+          isTargeted: false,
+          damageNumber: { active: false, total: 0, scale: 0, opacity: 0, offsetX: 0, offsetY: 0 },
+        });
+      }
       this.callbacks.onNpcHudUpdate(mergedHud);
+      const updateChatSnap = (window as unknown as Record<string, unknown>).__updateChatHudSnapshots as ((s: NpcHudSnapshot[]) => void) | undefined;
+      updateChatSnap?.(mergedHud);
     }
 
     const canInteractPotion =

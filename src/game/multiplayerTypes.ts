@@ -584,3 +584,11 @@ export type RoomAckResult =
 export type GenericAckResult =
   | { ok: true }
   | { ok: false; code: string; message: string };
+
+export interface ChatMessageEvent {
+  playerId: string;
+  playerName: string;
+  text: string;
+  serverTimeMs: number;
+}
+

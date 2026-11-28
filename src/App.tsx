@@ -41,6 +41,7 @@ import {
   MultiplayerHud,
   ServerPanelTriggerButton,
 } from './components/MultiplayerHud';
+import { ChatHud, ChatHudHandle } from './components/ChatHud';
 import { GameEngine, SupremeRitualPhase } from './game/GameEngine';
 import { MapId } from './game/maps';
 import { POTION_COST_COINS, POTION_HEAL_AMOUNT } from './game/potionSystem';
@@ -329,6 +330,7 @@ export default function App() {
   const engineRef = useRef<GameEngine | null>(null);
   const soundEngineRef = useRef<SoundEngine | null>(null);
   const combatHudRef = useRef<CombatOverlayHudHandle | null>(null);
+  const chatHudRef = useRef<ChatHudHandle | null>(null);
   const playerCombatHudRef = useRef<PlayerCombatHudHandle | null>(null);
   const potionPromptHudRef = useRef<PotionPromptHudHandle | null>(null);
   const reticleRef = useRef<ReticleHudHandle | null>(null);
@@ -1106,6 +1108,16 @@ export default function App() {
       },
       onNpcsRemoved: (removed) => {
         engineRef.current?.setAiEnemiesRemoved(removed);
+      },
+      onChatMessage: (evt) => {
+        chatHudRef.current?.addMessage({
+          id: `msg_${Math.random().toString(36).slice(2, 9)}`,
+          playerId: evt.playerId,
+          playerName: evt.playerName,
+          text: evt.text,
+          scope: 'global',
+          timestampMs: evt.serverTimeMs,
+        });
       },
       onNpcSync: (packet) => {
         if (engineRef.current) {
@@ -3135,6 +3147,23 @@ export default function App() {
   const toggleSprint = useCallback(() => {
     setSprintActive(!sprintEnabledRef.current);
   }, [setSprintActive]);
+
+  const handleSendMessage = useCallback(
+    (text: string, scope: 'room' | 'global') => {
+      const pid = mpSelfPlayerId ?? 'local-player';
+      const name = mpRoom?.players.find((p) => p.playerId === pid)?.name || 'Você';
+      chatHudRef.current?.addMessage({
+        id: `msg_${Math.random().toString(36).slice(2, 9)}`,
+        playerId: pid,
+        playerName: name,
+        text,
+        scope,
+        timestampMs: Date.now(),
+      });
+      mpClientRef.current?.sendChatMessage(text);
+    },
+    [mpSelfPlayerId, mpRoom],
+  );
 
   // PC Hold-to-Sprint with Left Shift (ShiftLeft)
   useEffect(() => {
@@ -5530,6 +5559,11 @@ export default function App() {
             {showGameplayHud && (
               <>
                 <CombatOverlayHud ref={combatHudRef} />
+                <ChatHud
+                  ref={chatHudRef}
+                  selfPlayerId={mpSelfPlayerId}
+                  onSendMessage={handleSendMessage}
+                />
                 <PlayerCombatHud ref={playerCombatHudRef} />
                 <PotionPromptHud
                   ref={potionPromptHudRef}
